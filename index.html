@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b35">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DepotPlaner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>DepotPlaner</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172321;background:#f3f6f5}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#123b35;color:white;padding:22px 18px 20px}header h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#d4e5e0;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}
+section{background:white;border-radius:16px;padding:16px;margin:0 0 13px;box-shadow:0 2px 12px #163c3510}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+label{display:block;font-size:13px;color:#52615e;margin-bottom:5px}
+input,select{width:100%;font:inherit;padding:12px;border:1px solid #ccd7d3;border-radius:10px;background:white;color:#172321}
+.field{margin-bottom:11px}.full{grid-column:1/-1}
+button{border:0;border-radius:11px;padding:12px 14px;font:600 14px inherit;background:#145b4e;color:white;cursor:pointer}
+button.secondary{background:#e8f0ed;color:#17483e}button.danger{background:#fff0ee;color:#a52b22}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.metric{background:#edf5f1;border-radius:12px;padding:13px}.metric small{display:block;color:#52615e;font-size:12px}.metric strong{display:block;font-size:21px;margin-top:5px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hero{background:#123b35;color:white}.hero small{color:#d4e5e0}.hero strong{font-size:27px}
+.child{border:1px solid #dce5e1;border-radius:12px;padding:12px;margin:9px 0}.childtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:right;padding:9px 5px;border-bottom:1px solid #e8eeeb}td:first-child,th:first-child{text-align:left}
+.note{font-size:12px;line-height:1.45;color:#64716e}.saved{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #edf1ef}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:18px}}
+</style>
+</head>
+<body>
+<header><h1>DepotPlaner</h1><p>Altersvorsorgedepot · Beratungssimulation</p></header>
+<main>
+<section>
+<h2>1 · Kundendaten</h2>
+<div class="grid">
+<div class="field"><label for="name">Kundenname / Kennung</label><input id="name" placeholder="z. B. Musterkunde"></div>
+<div class="field"><label for="age">Aktuelles Alter</label><input id="age" type="number" min="0" max="100" value="35"></div>
+<div class="field"><label for="target">Zielalter</label><input id="target" type="number" min="1" max="100" value="65"></div>
+<div class="field"><label for="monthly">Monatliche Sparrate (€)</label><input id="monthly" type="number" min="0" step="10" value="150"></div>
+<div class="field"><label for="return">Angenommene Rendite p. a. (%)</label><input id="return" type="number" min="0" max="20" step=".1" value="5"></div>
+<div class="field"><label for="eligible">Förderberechtigung</label><select id="eligible"><option value="yes">Ja (Modellannahme)</option><option value="no">Nein / ungeklärt</option></select></div>
+</div>
+</section>
+<section>
+<h2>2 · Kinder</h2>
+<div class="field"><label for="hasChildren">Kinder vorhanden?</label><select id="hasChildren"><option value="yes">Ja</option><option value="no">Nein</option></select></div>
+<div id="children"></div>
+<div class="actions"><button type="button" class="secondary" id="addChild">+ Kind hinzufügen</button></div>
+<p class="note">Für jedes Kind wird das Alter abgefragt. Die App rechnet die verbleibenden Jahre bis zum 18. Geburtstag automatisch aus. Der tatsächliche Zulagenanspruch hängt insbesondere vom Kindergeldanspruch ab; das Alter allein begründet keinen Anspruch.</p>
+</section>
+<section>
+<h2>3 · Ergebnis</h2>
+<div class="metrics">
+<div class="metric hero full"><small>Voraussichtliches Depotvermögen</small><strong id="future">–</strong><small id="duration">–</small></div>
+<div class="metric"><small>Eigene Einzahlungen</small><strong id="own">–</strong></div>
+<div class="metric"><small>Staatliche Zulagen</small><strong id="subsidy">–</strong></div>
+<div class="metric"><small>Erträge im Modell</small><strong id="growth">–</strong></div>
+<div class="metric"><small>Jährliche Grundzulage</small><strong id="base">–</strong></div>
+</div>
+<h2 style="margin-top:18px">Jahresübersicht</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>Jahr</th><th>Alter</th><th>Eigenbeitrag</th><th>Zulagen</th><th>Depotende</th></tr></thead><tbody id="yearRows"></tbody></table></div>
+<p class="note">Modellannahme für die Grundzulage: 50 % auf die ersten 360 € Eigenbeitrag pro Jahr und 25 % auf die nächsten 1.440 € (maximal 540 €). Kinderzulage modellhaft 300 € je Kind und Anspruchsjahr bis maximal zum 18. Geburtstag. Vereinfachte Modellrechnung: Beiträge und Zulagen werden am Jahresende gutgeschrieben. Keine Berücksichtigung von Steuern, Kosten, Schwankungen, Auszahlungsphase oder individueller Förderprüfung. Bitte die aktuell geltenden gesetzlichen Regeln vor einer Beratung prüfen.</p>
+</section>
+<section>
+<h2>4 · Kundenszenarien speichern</h2>
+<div class="actions"><button id="save">Szenario speichern</button><button class="secondary" id="export">Export (JSON)</button><button class="secondary" id="import">Import (JSON)</button><input id="file" type="file" accept="application/json" hidden></div>
+<div id="savedList"></div>
+<p class="note">Szenarien werden lokal in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht automatisch synchronisiert oder verschlüsselt. Bitte keine unnötigen sensiblen Kundendaten speichern.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const euro=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+let childAges=[4,11];
+function renderChildren(){
+ const visible=$('hasChildren').value==='yes'; $('children').innerHTML='';
+ $('addChild').disabled=!visible;
+ if(!visible)return;
+ childAges.forEach((v,i)=>{
+  const div=document.createElement('div');div.className='child';
+  div.innerHTML=`<div class="childtop"><b>Kind ${i+1}</b><button type="button" class="danger" data-remove="${i}">Entfernen</button></div><div class="grid"><div class="field"><label>Aktuelles Alter (Jahre)</label><input type="number" min="0" max="17" step="1" data-age="${i}" value="${v}"></div><div class="field"><label>Restjahre bis 18</label><input value="${Math.max(0,18-v)} Jahre" disabled></div></div>`;
+  $('children').append(div);
+ });
+ $('children').querySelectorAll('[data-age]').forEach(el=>el.addEventListener('input',()=>{childAges[+el.dataset.age]=Math.max(0,Math.min(17,+el.value||0));renderChildren();calculate();}));
+ $('children').querySelectorAll('[data-remove]').forEach(el=>el.addEventListener('click',()=>{childAges.splice(+el.dataset.remove,1);renderChildren();calculate();}));
+}
+function getData(){return {name:$('name').value,age:+$('age').value,target:+$('target').value,monthly:+$('monthly').value,rate:+$('return').value,eligible:$('eligible').value,hasChildren:$('hasChildren').value,childAges:[...childAges]};}
+function setData(d){$('name').value=d.name||'';$('age').value=d.age??35;$('target').value=d.target??65;$('monthly').value=d.monthly??150;$('return').value=d.rate??5;$('eligible').value=d.eligible||'yes';$('hasChildren').value=d.hasChildren||'yes';childAges=Array.isArray(d.childAges)?d.childAges:[ ];renderChildren();calculate();}
+function calculate(){
+ const d=getData(), years=Math.max(0,Math.floor(d.target-d.age));
+ if(!Number.isFinite(d.age+d.target+d.monthly+d.rate)||d.age<0||d.target<d.age||d.rate<0||d.rate>20||d.monthly<0){$('future').textContent='Eingaben prüfen';return;}
+ const annual=d.monthly*12;
+ const base=Math.min(annual,360)*.5+Math.min(Math.max(annual-360,0),1440)*.25;
+ let own=0,sub=0,balance=0,rows='';
+ for(let y=1;y<=years;y++){
+  const age=d.age+y-1;
+  const childAllowance=d.eligible==='yes'&&d.hasChildren==='yes'?d.childAges.reduce((sum,a)=>sum+(age<a+0?0:(age<a+0?0:(y<=Math.max(0,18-a)?300:0))),0):0;
+  // Each child's modeled allowance lasts for remaining years to age 18, counted from projection start.
+  const childYear=d.eligible==='yes'&&d.hasChildren==='yes'?d.childAges.reduce((s,a)=>s+(y<=Math.max(0,18-a)?300:0),0):0;
+  const grant=d.eligible==='yes'?base+childYear:0;
+  own+=annual;sub+=grant;balance=(balance+annual+grant)*(1+d.rate/100);
+  rows+=`<tr><td>${y}</td><td>${age}</td><td>${euro(annual)}</td><td>${euro(grant)}</td><td>${euro(balance)}</td></tr>`;
+ }
+ $('future').textContent=euro(balance);$('duration').textContent=`Prognose nach ${years} Jahren · ${d.rate}% p. a.`;
+ $('own').textContent=euro(own);$('subsidy').textContent=euro(sub);$('growth').textContent=euro(balance-own-sub);$('base').textContent=euro(d.eligible==='yes'?base:0);$('yearRows').innerHTML=rows;
+}
+function listSaved(){
+ const items=JSON.parse(localStorage.getItem('depotplaner-scenarios')||'[]');$('savedList').innerHTML='';
+ items.forEach((d,i)=>{const div=document.createElement('div');div.className='saved';const span=document.createElement('span');span.textContent=(d.name||'Ohne Namen')+' · '+d.age+' → '+d.target+' Jahre';const group=document.createElement('span');const load=document.createElement('button');load.className='secondary';load.textContent='Laden';load.onclick=()=>setData(d);const del=document.createElement('button');del.className='danger';del.textContent='Löschen';del.onclick=()=>{items.splice(i,1);localStorage.setItem('depotplaner-scenarios',JSON.stringify(items));listSaved();};group.append(load,del);div.append(span,group);$('savedList').append(div);});
+}
+$('addChild').onclick=()=>{childAges.push(0);renderChildren();calculate();};
+$('hasChildren').onchange=()=>{renderChildren();calculate();};
+['name','age','target','monthly','return','eligible'].forEach(id=>$(id).addEventListener('input',calculate));
+$('save').onclick=()=>{const items=JSON.parse(localStorage.getItem('depotplaner-scenarios')||'[]');items.push(getData());localStorage.setItem('depotplaner-scenarios',JSON.stringify(items));listSaved();};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify(JSON.parse(localStorage.getItem('depotplaner-scenarios')||'[]'),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='depotplaner-szenarien.json';a.click();URL.revokeObjectURL(a.href);};
+$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();localStorage.setItem('depotplaner-scenarios',JSON.stringify(data));listSaved();}catch{alert('Datei konnte nicht importiert werden.');}};
+renderChildren();calculate();listSaved();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+</script>
+</body></html>
